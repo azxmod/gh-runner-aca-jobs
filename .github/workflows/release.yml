@@ -54,6 +54,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v8
         with:
+          pattern: builder-* # only the binaries (CI's docker build also leaves a build-record artifact)
           path: dist
           merge-multiple: true
       - name: Assets
