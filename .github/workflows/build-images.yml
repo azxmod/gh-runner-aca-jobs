@@ -114,7 +114,7 @@ jobs:
         if: inputs.push
         run: az acr login --name "${{ inputs.acr-name }}"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build${{ inputs.push && ' and push' || '' }}
         id: collect

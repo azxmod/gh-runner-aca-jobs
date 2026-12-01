@@ -50,7 +50,7 @@ jobs:
         with:
           go-version-file: builder/go.mod
           cache-dependency-path: builder/go.sum
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build examples/images/${{ matrix.image }} (tools are smoke-tested during the build)
         run: |
           go -C builder build -o "$RUNNER_TEMP/builder" .
@@ -64,7 +64,7 @@ jobs:
         with:
           dockerfile: runner/Dockerfile
           failure-threshold: error
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build (no push)
         uses: docker/build-push-action@v6
         with:
