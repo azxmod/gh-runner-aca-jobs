@@ -25,6 +25,7 @@ load_config() {
   if [[ -z "${KEY_VAULT_SECRET_NAME:-}" ]]; then
     if [[ "${AUTH_MODE}" == "app" ]]; then KEY_VAULT_SECRET_NAME="github-app-private-key"; else KEY_VAULT_SECRET_NAME="github-pat"; fi
   fi
+  # shellcheck disable=SC2034  # used by the scripts that source lib.sh
   if [[ "${AUTH_MODE}" == "app" ]]; then JOB_SECRET_NAME="github-app-key"; else JOB_SECRET_NAME="github-pat"; fi
 
   if [[ -n "${AZ_SUBSCRIPTION_ID:-}" ]]; then

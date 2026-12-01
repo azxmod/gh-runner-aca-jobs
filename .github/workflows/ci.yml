@@ -83,8 +83,8 @@ jobs:
           az bicep install
           az bicep lint --file infra/bicep/main.bicep
           az bicep build --file infra/bicep/main.bicep --outfile /tmp/azuredeploy.json
-          # ignore the generator metadata (bicep version/hash) when comparing
-          strip() { jq 'del(.metadata._generator)' "$1"; }
+          # ignore the generator metadata (bicep version/hash), also inside nested module deployments
+          strip() { jq 'walk(if type == "object" then del(._generator) else . end)' "$1"; }
           diff <(strip /tmp/azuredeploy.json) <(strip infra/arm/azuredeploy.json) \
             || { echo "::error::infra/arm/azuredeploy.json is stale - run: az bicep build --file infra/bicep/main.bicep --outfile infra/arm/azuredeploy.json"; exit 1; }
 
