@@ -103,7 +103,7 @@ jobs:
           # shellcheck disable=SC2086
           "$RUNNER_TEMP/builder" check ${{ inputs.images }}
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         if: inputs.push
         with:
           client-id: ${{ inputs.azure-client-id }}
