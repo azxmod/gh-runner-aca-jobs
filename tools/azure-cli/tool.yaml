@@ -1,0 +1,5 @@
+name: azure-cli
+description: Azure CLI (az) - the Microsoft .deb (bundles its own Python), for azure/login and az steps
+resolver: azure-cli       # specs: "latest", "2", "2.75"
+default: latest
+apt: [libbz2-1.0, libffi8, libssl3t64, libuuid1, zlib1g]   # the .deb's Depends (dpkg -x doesn't resolve them)

@@ -1,0 +1,23 @@
+# Example: a general-purpose runner image. Copy to images/<name>/ in your instance repo.
+# Roughly the everyday subset of a GitHub-hosted ubuntu runner; heavy stacks (browsers, .NET,
+# Java, ...) belong in their own image with their own label - see examples/images/chromium.
+name: runner-default
+description: General-purpose runner - Node.js LTS and Go in the toolcache, GitHub CLI, Azure CLI, Terraform, PowerShell, yq, Python 3 with pip, build tools.
+labels: [default]          # runs-on: [self-hosted, default]
+tools:
+  node: lts
+  go: stable
+  gh: latest
+  azure-cli: latest
+  terraform: latest
+  powershell: latest
+  yq: latest
+apt:
+  - build-essential        # gcc, g++, make
+  - jq
+  - python3
+  - python3-pip
+  - python3-venv
+  - shellcheck
+  - unzip
+  - zip

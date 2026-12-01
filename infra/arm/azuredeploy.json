@@ -1,0 +1,1109 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "languageVersion": "2.0",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.46.1.21595",
+      "templateHash": "4457680719264425173"
+    }
+  },
+  "definitions": {
+    "runnerType": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "metadata": {
+            "description": "Short lowercase name (a-z, 0-9, \"-\"), unique; used in the job name. \"default\" keeps jobName as the job name."
+          }
+        },
+        "jobName": {
+          "type": "string",
+          "nullable": true,
+          "maxLength": 32,
+          "metadata": {
+            "description": "Explicit Container Apps job name. Default: jobName for name=\"default\", else \"<jobName>-<name>\"."
+          }
+        },
+        "imageRepository": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Image repository. Default: imageRepository."
+          }
+        },
+        "imageTag": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Image tag. Default: imageTag."
+          }
+        },
+        "labels": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Runner labels, comma-separated. Default: runnerLabels."
+          }
+        },
+        "noDefaultLabels": {
+          "type": "bool",
+          "nullable": true,
+          "metadata": {
+            "description": "Register ONLY with `labels` (no self-hosted,linux,x64) and scale only for jobs requesting them. Requires labels. Default: false."
+          }
+        },
+        "githubRepos": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Org scope only: repositories this job's scaler watches. Default: githubRepos."
+          }
+        },
+        "cpu": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "vCPU (string). Default: cpu."
+          }
+        },
+        "memory": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Memory. Default: memory."
+          }
+        },
+        "replicaTimeout": {
+          "type": "int",
+          "nullable": true,
+          "minValue": 60,
+          "metadata": {
+            "description": "Seconds. Default: replicaTimeout."
+          }
+        },
+        "minExecutions": {
+          "type": "int",
+          "nullable": true,
+          "minValue": 0,
+          "metadata": {
+            "description": "Default: minExecutions."
+          }
+        },
+        "maxExecutions": {
+          "type": "int",
+          "nullable": true,
+          "minValue": 1,
+          "metadata": {
+            "description": "Default: maxExecutions."
+          }
+        },
+        "pollingInterval": {
+          "type": "int",
+          "nullable": true,
+          "minValue": 1,
+          "metadata": {
+            "description": "Default: pollingInterval."
+          }
+        }
+      },
+      "metadata": {
+        "description": "One Container Apps job per runner image / label set, all in the same environment."
+      }
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Azure region for all created resources. (LOCATION)"
+      }
+    },
+    "environmentName": {
+      "type": "string",
+      "defaultValue": "cae-gh-runners",
+      "metadata": {
+        "description": "Container Apps environment name (created). (ENVIRONMENT_NAME)"
+      }
+    },
+    "jobName": {
+      "type": "string",
+      "defaultValue": "caj-gh-runner",
+      "metadata": {
+        "description": "Container Apps job name (created). (JOB_NAME)"
+      }
+    },
+    "logAnalyticsWorkspaceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Resource ID of an existing Log Analytics workspace (may be in another resource group/subscription). Empty = create one named logAnalyticsWorkspaceName. (LOG_ANALYTICS_WORKSPACE_ID)"
+      }
+    },
+    "logAnalyticsWorkspaceName": {
+      "type": "string",
+      "defaultValue": "log-gh-runners",
+      "metadata": {
+        "description": "Name of the Log Analytics workspace to create when logAnalyticsWorkspaceId is empty. (LOG_ANALYTICS_WORKSPACE_NAME)"
+      }
+    },
+    "identityId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Resource ID of an existing user-assigned managed identity (may be in another resource group/subscription). Empty = create one named identityName. (IDENTITY_ID)"
+      }
+    },
+    "identityName": {
+      "type": "string",
+      "defaultValue": "id-gh-runners",
+      "metadata": {
+        "description": "Name of the user-assigned managed identity to create when identityId is empty. (IDENTITY_NAME)"
+      }
+    },
+    "assignRoles": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Grant the identity AcrPull on the registry and Key Vault Secrets User on the vault. Set false if you cannot assign roles and they were granted for you. (ASSIGN_ROLES)"
+      }
+    },
+    "infrastructureSubnetId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Resource ID of an existing subnet (delegated to Microsoft.App/environments, at least /27) to inject the environment into. Empty = no VNet. (INFRASTRUCTURE_SUBNET_ID)"
+      }
+    },
+    "internalOnly": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Internal-only environment (no public endpoint). Only meaningful with infrastructureSubnetId. (INTERNAL_ONLY)"
+      }
+    },
+    "acrName": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 50,
+      "metadata": {
+        "description": "Azure Container Registry name holding the runner image (prerequisite). (ACR_NAME)"
+      }
+    },
+    "acrResourceGroup": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().name]",
+      "metadata": {
+        "description": "Resource group of the container registry. Defaults to the deployment resource group. (ACR_RESOURCE_GROUP)"
+      }
+    },
+    "imageRepository": {
+      "type": "string",
+      "defaultValue": "github-actions-runner",
+      "metadata": {
+        "description": "Runner image repository in the registry. (IMAGE_REPOSITORY)"
+      }
+    },
+    "imageTag": {
+      "type": "string",
+      "defaultValue": "2.338.2",
+      "metadata": {
+        "description": "Runner image tag. (IMAGE_TAG)"
+      }
+    },
+    "keyVaultName": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 24,
+      "metadata": {
+        "description": "RBAC-enabled Key Vault holding the GitHub App private key or PAT (prerequisite). (KEY_VAULT_NAME)"
+      }
+    },
+    "keyVaultResourceGroup": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().name]",
+      "metadata": {
+        "description": "Resource group of the Key Vault. Defaults to the deployment resource group. (KEY_VAULT_RESOURCE_GROUP)"
+      }
+    },
+    "keyVaultSecretName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Key Vault secret name. Empty = \"github-app-private-key\" (authMode=app) or \"github-pat\" (authMode=pat). (KEY_VAULT_SECRET_NAME)"
+      }
+    },
+    "authMode": {
+      "type": "string",
+      "defaultValue": "app",
+      "allowedValues": [
+        "app",
+        "pat"
+      ],
+      "metadata": {
+        "description": "Authentication to GitHub: \"app\" (GitHub App, recommended) or \"pat\". (AUTH_MODE)"
+      }
+    },
+    "githubUrl": {
+      "type": "string",
+      "defaultValue": "https://github.com",
+      "metadata": {
+        "description": "GitHub URL. GHES: https://ghes.example.com (GITHUB_URL)"
+      }
+    },
+    "githubApiUrl": {
+      "type": "string",
+      "defaultValue": "https://api.github.com",
+      "metadata": {
+        "description": "GitHub API URL. GHES: https://ghes.example.com/api/v3 (GITHUB_API_URL)"
+      }
+    },
+    "runnerScope": {
+      "type": "string",
+      "defaultValue": "repo",
+      "allowedValues": [
+        "repo",
+        "org"
+      ],
+      "metadata": {
+        "description": "Runner registration scope: \"repo\" or \"org\". (RUNNER_SCOPE)"
+      }
+    },
+    "githubOwner": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "GitHub organization or user name. (GITHUB_OWNER)"
+      }
+    },
+    "githubRepo": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Repository name. Required when runnerScope=repo. (GITHUB_REPO)"
+      }
+    },
+    "githubRepos": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Org scope only (optional): comma-separated repositories the scaler watches. Empty = all (more API calls). (GITHUB_REPOS)"
+      }
+    },
+    "runnerLabels": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Extra runner labels, comma-separated (self-hosted,linux,x64 are always added). Empty = none. (RUNNER_LABELS)"
+      }
+    },
+    "runnerGroup": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Runner group (org scope only, optional). (RUNNER_GROUP)"
+      }
+    },
+    "runnerNamePrefix": {
+      "type": "string",
+      "defaultValue": "aca",
+      "metadata": {
+        "description": "Runner name prefix. (RUNNER_NAME_PREFIX)"
+      }
+    },
+    "githubAppId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "GitHub App ID. Required when authMode=app. (GITHUB_APP_ID)"
+      }
+    },
+    "githubAppInstallationId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "GitHub App installation ID. Required when authMode=app (unlike scripts/deploy.sh, the template cannot look it up). (GITHUB_APP_INSTALLATION_ID)"
+      }
+    },
+    "cpu": {
+      "type": "string",
+      "defaultValue": "2.0",
+      "metadata": {
+        "description": "vCPU per runner, as a string (e.g. \"0.5\", \"1.0\", \"2.0\"). Must be a valid Consumption CPU/memory combination with memory. (CPU)"
+      }
+    },
+    "memory": {
+      "type": "string",
+      "defaultValue": "4Gi",
+      "metadata": {
+        "description": "Memory per runner (e.g. \"4Gi\"). (MEMORY)"
+      }
+    },
+    "replicaTimeout": {
+      "type": "int",
+      "defaultValue": 1800,
+      "minValue": 60,
+      "metadata": {
+        "description": "Max duration of one runner (= one workflow job), in seconds. (REPLICA_TIMEOUT)"
+      }
+    },
+    "minExecutions": {
+      "type": "int",
+      "defaultValue": 0,
+      "minValue": 0,
+      "metadata": {
+        "description": "Minimum job executions per polling interval. (MIN_EXECUTIONS)"
+      }
+    },
+    "maxExecutions": {
+      "type": "int",
+      "defaultValue": 10,
+      "minValue": 1,
+      "metadata": {
+        "description": "Maximum concurrent job executions. (MAX_EXECUTIONS)"
+      }
+    },
+    "pollingInterval": {
+      "type": "int",
+      "defaultValue": 30,
+      "minValue": 1,
+      "metadata": {
+        "description": "Seconds between scale rule evaluations. (POLLING_INTERVAL)"
+      }
+    },
+    "deployJob": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Deploy the Container Apps job(s). Set false for the first stage (infrastructure only, before the image exists in ACR)."
+      }
+    },
+    "runners": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/runnerType"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Runner jobs to deploy (one job per runner image). Empty = a single job named jobName built from the top-level parameters (same as before). Missing properties fall back to the top-level parameters. (RUNNERS)"
+      }
+    }
+  },
+  "variables": {
+    "isApp": "[equals(parameters('authMode'), 'app')]",
+    "createWorkspace": "[empty(parameters('logAnalyticsWorkspaceId'))]",
+    "createIdentity": "[empty(parameters('identityId'))]",
+    "lawIdParts": "[split(if(variables('createWorkspace'), format('/subscriptions/{0}/resourceGroups/{1}/providers/Microsoft.OperationalInsights/workspaces/{2}', subscription().subscriptionId, resourceGroup().name, parameters('logAnalyticsWorkspaceName')), parameters('logAnalyticsWorkspaceId')), '/')]",
+    "identityIdParts": "[split(if(variables('createIdentity'), format('/subscriptions/{0}/resourceGroups/{1}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/{2}', subscription().subscriptionId, resourceGroup().name, parameters('identityName')), parameters('identityId')), '/')]",
+    "secretName": "[if(variables('isApp'), 'github-app-key', 'github-pat')]",
+    "effectiveKeyVaultSecretName": "[if(not(empty(parameters('keyVaultSecretName'))), parameters('keyVaultSecretName'), if(variables('isApp'), 'github-app-private-key', 'github-pat'))]",
+    "keyVaultSecretUrl": "[format('https://{0}{1}/secrets/{2}', parameters('keyVaultName'), environment().suffixes.keyvaultDns, variables('effectiveKeyVaultSecretName'))]",
+    "acrLoginServer": "[format('{0}{1}', parameters('acrName'), environment().suffixes.acrLoginServer)]",
+    "identityResourceId": "[if(variables('createIdentity'), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')), parameters('identityId'))]",
+    "defaultRunners": [
+      {
+        "name": "default"
+      }
+    ],
+    "effectiveRunners": "[map(if(empty(parameters('runners')), variables('defaultRunners'), parameters('runners')), lambda('r', createObject('name', lambdaVariables('r').name, 'jobName', coalesce(tryGet(lambdaVariables('r'), 'jobName'), if(equals(lambdaVariables('r').name, 'default'), parameters('jobName'), format('{0}-{1}', parameters('jobName'), lambdaVariables('r').name))), 'imageRepository', coalesce(tryGet(lambdaVariables('r'), 'imageRepository'), parameters('imageRepository')), 'imageTag', coalesce(tryGet(lambdaVariables('r'), 'imageTag'), parameters('imageTag')), 'labels', coalesce(tryGet(lambdaVariables('r'), 'labels'), parameters('runnerLabels')), 'noDefaultLabels', coalesce(tryGet(lambdaVariables('r'), 'noDefaultLabels'), false()), 'githubRepos', coalesce(tryGet(lambdaVariables('r'), 'githubRepos'), parameters('githubRepos')), 'cpu', coalesce(tryGet(lambdaVariables('r'), 'cpu'), parameters('cpu')), 'memory', coalesce(tryGet(lambdaVariables('r'), 'memory'), parameters('memory')), 'replicaTimeout', coalesce(tryGet(lambdaVariables('r'), 'replicaTimeout'), parameters('replicaTimeout')), 'minExecutions', coalesce(tryGet(lambdaVariables('r'), 'minExecutions'), parameters('minExecutions')), 'maxExecutions', coalesce(tryGet(lambdaVariables('r'), 'maxExecutions'), parameters('maxExecutions')), 'pollingInterval', coalesce(tryGet(lambdaVariables('r'), 'pollingInterval'), parameters('pollingInterval')))))]"
+  },
+  "resources": {
+    "newWorkspace": {
+      "condition": "[variables('createWorkspace')]",
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2023-09-01",
+      "name": "[parameters('logAnalyticsWorkspaceName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "sku": {
+          "name": "PerGB2018"
+        },
+        "retentionInDays": 30
+      }
+    },
+    "existingWorkspace": {
+      "condition": "[not(variables('createWorkspace'))]",
+      "existing": true,
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2023-09-01",
+      "subscriptionId": "[variables('lawIdParts')[2]]",
+      "resourceGroup": "[variables('lawIdParts')[4]]",
+      "name": "[last(variables('lawIdParts'))]"
+    },
+    "newIdentity": {
+      "condition": "[variables('createIdentity')]",
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[parameters('identityName')]",
+      "location": "[parameters('location')]"
+    },
+    "existingIdentity": {
+      "condition": "[not(variables('createIdentity'))]",
+      "existing": true,
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "subscriptionId": "[variables('identityIdParts')[2]]",
+      "resourceGroup": "[variables('identityIdParts')[4]]",
+      "name": "[last(variables('identityIdParts'))]"
+    },
+    "managedEnv": {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2025-07-01",
+      "name": "[parameters('environmentName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "appLogsConfiguration": {
+          "destination": "log-analytics",
+          "logAnalyticsConfiguration": {
+            "customerId": "[if(variables('createWorkspace'), reference('newWorkspace').customerId, reference('existingWorkspace').customerId)]",
+            "sharedKey": "[if(variables('createWorkspace'), listKeys('newWorkspace', '2023-09-01').primarySharedKey, listKeys('existingWorkspace', '2023-09-01').primarySharedKey)]"
+          }
+        },
+        "workloadProfiles": [
+          {
+            "name": "Consumption",
+            "workloadProfileType": "Consumption"
+          }
+        ],
+        "vnetConfiguration": "[if(empty(parameters('infrastructureSubnetId')), null(), createObject('infrastructureSubnetId', parameters('infrastructureSubnetId'), 'internal', parameters('internalOnly')))]"
+      },
+      "dependsOn": [
+        "existingWorkspace",
+        "newWorkspace"
+      ]
+    },
+    "acrRoles": {
+      "condition": "[parameters('assignRoles')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('acr-roles-{0}', uniqueString(deployment().name, variables('identityResourceId')))]",
+      "resourceGroup": "[parameters('acrResourceGroup')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "principalId": "[if(variables('createIdentity'), createObject('value', reference('newIdentity').principalId), createObject('value', reference('existingIdentity').principalId))]",
+          "identityResourceId": {
+            "value": "[variables('identityResourceId')]"
+          },
+          "acrName": {
+            "value": "[parameters('acrName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "4868019048743792087"
+            }
+          },
+          "parameters": {
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal (object) ID of the managed identity."
+              }
+            },
+            "identityResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the managed identity. Used only as a stable seed for the role assignment names."
+              }
+            },
+            "acrName": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Container registry name in this resource group to grant AcrPull on. Empty = skip."
+              }
+            },
+            "keyVaultName": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Key Vault name in this resource group to grant Key Vault Secrets User on. Empty = skip."
+              }
+            }
+          },
+          "variables": {
+            "acrPullRoleId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+            "keyVaultSecretsUserRoleId": "4633458b-17de-408a-b874-0445c86b69e6"
+          },
+          "resources": [
+            {
+              "condition": "[not(empty(parameters('acrName')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName'))]",
+              "name": "[guid(resourceGroup().id, parameters('acrName'), parameters('identityResourceId'), variables('acrPullRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRoleId'))]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            },
+            {
+              "condition": "[not(empty(parameters('keyVaultName')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+              "name": "[guid(resourceGroup().id, parameters('keyVaultName'), parameters('identityResourceId'), variables('keyVaultSecretsUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleId'))]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "existingIdentity",
+        "newIdentity"
+      ]
+    },
+    "keyVaultRoles": {
+      "condition": "[parameters('assignRoles')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('kv-roles-{0}', uniqueString(deployment().name, variables('identityResourceId')))]",
+      "resourceGroup": "[parameters('keyVaultResourceGroup')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "principalId": "[if(variables('createIdentity'), createObject('value', reference('newIdentity').principalId), createObject('value', reference('existingIdentity').principalId))]",
+          "identityResourceId": {
+            "value": "[variables('identityResourceId')]"
+          },
+          "keyVaultName": {
+            "value": "[parameters('keyVaultName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "4868019048743792087"
+            }
+          },
+          "parameters": {
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal (object) ID of the managed identity."
+              }
+            },
+            "identityResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the managed identity. Used only as a stable seed for the role assignment names."
+              }
+            },
+            "acrName": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Container registry name in this resource group to grant AcrPull on. Empty = skip."
+              }
+            },
+            "keyVaultName": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Key Vault name in this resource group to grant Key Vault Secrets User on. Empty = skip."
+              }
+            }
+          },
+          "variables": {
+            "acrPullRoleId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+            "keyVaultSecretsUserRoleId": "4633458b-17de-408a-b874-0445c86b69e6"
+          },
+          "resources": [
+            {
+              "condition": "[not(empty(parameters('acrName')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName'))]",
+              "name": "[guid(resourceGroup().id, parameters('acrName'), parameters('identityResourceId'), variables('acrPullRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRoleId'))]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            },
+            {
+              "condition": "[not(empty(parameters('keyVaultName')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+              "name": "[guid(resourceGroup().id, parameters('keyVaultName'), parameters('identityResourceId'), variables('keyVaultSecretsUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleId'))]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "existingIdentity",
+        "newIdentity"
+      ]
+    },
+    "jobs": {
+      "copy": {
+        "name": "jobs",
+        "count": "[length(variables('effectiveRunners'))]"
+      },
+      "condition": "[parameters('deployJob')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('runner-job-{0}-{1}', variables('effectiveRunners')[copyIndex()].name, uniqueString(deployment().name)), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "environmentId": {
+            "value": "[resourceId('Microsoft.App/managedEnvironments', parameters('environmentName'))]"
+          },
+          "identityResourceId": {
+            "value": "[variables('identityResourceId')]"
+          },
+          "secretName": {
+            "value": "[variables('secretName')]"
+          },
+          "keyVaultSecretUrl": {
+            "value": "[variables('keyVaultSecretUrl')]"
+          },
+          "acrLoginServer": {
+            "value": "[variables('acrLoginServer')]"
+          },
+          "authMode": {
+            "value": "[parameters('authMode')]"
+          },
+          "githubUrl": {
+            "value": "[parameters('githubUrl')]"
+          },
+          "githubApiUrl": {
+            "value": "[parameters('githubApiUrl')]"
+          },
+          "runnerScope": {
+            "value": "[parameters('runnerScope')]"
+          },
+          "githubOwner": {
+            "value": "[parameters('githubOwner')]"
+          },
+          "githubRepo": {
+            "value": "[parameters('githubRepo')]"
+          },
+          "runnerGroup": {
+            "value": "[parameters('runnerGroup')]"
+          },
+          "runnerNamePrefix": {
+            "value": "[parameters('runnerNamePrefix')]"
+          },
+          "githubAppId": {
+            "value": "[parameters('githubAppId')]"
+          },
+          "githubAppInstallationId": {
+            "value": "[parameters('githubAppInstallationId')]"
+          },
+          "jobName": {
+            "value": "[variables('effectiveRunners')[copyIndex()].jobName]"
+          },
+          "imageRepository": {
+            "value": "[variables('effectiveRunners')[copyIndex()].imageRepository]"
+          },
+          "imageTag": {
+            "value": "[variables('effectiveRunners')[copyIndex()].imageTag]"
+          },
+          "labels": {
+            "value": "[variables('effectiveRunners')[copyIndex()].labels]"
+          },
+          "noDefaultLabels": {
+            "value": "[variables('effectiveRunners')[copyIndex()].noDefaultLabels]"
+          },
+          "githubRepos": {
+            "value": "[variables('effectiveRunners')[copyIndex()].githubRepos]"
+          },
+          "cpu": {
+            "value": "[variables('effectiveRunners')[copyIndex()].cpu]"
+          },
+          "memory": {
+            "value": "[variables('effectiveRunners')[copyIndex()].memory]"
+          },
+          "replicaTimeout": {
+            "value": "[variables('effectiveRunners')[copyIndex()].replicaTimeout]"
+          },
+          "minExecutions": {
+            "value": "[variables('effectiveRunners')[copyIndex()].minExecutions]"
+          },
+          "maxExecutions": {
+            "value": "[variables('effectiveRunners')[copyIndex()].maxExecutions]"
+          },
+          "pollingInterval": {
+            "value": "[variables('effectiveRunners')[copyIndex()].pollingInterval]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "249883052862215039"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region."
+              }
+            },
+            "environmentId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the Container Apps environment."
+              }
+            },
+            "identityResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the user-assigned managed identity (ACR pull + Key Vault secret)."
+              }
+            },
+            "secretName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the job secret holding the GitHub App private key / PAT."
+              }
+            },
+            "keyVaultSecretUrl": {
+              "type": "string",
+              "metadata": {
+                "description": "Versionless Key Vault secret URL."
+              }
+            },
+            "acrLoginServer": {
+              "type": "string",
+              "metadata": {
+                "description": "Registry login server (e.g. myacr.azurecr.io)."
+              }
+            },
+            "authMode": {
+              "type": "string",
+              "allowedValues": [
+                "app",
+                "pat"
+              ],
+              "metadata": {
+                "description": "Authentication to GitHub: \"app\" or \"pat\"."
+              }
+            },
+            "githubUrl": {
+              "type": "string",
+              "metadata": {
+                "description": "GitHub URL."
+              }
+            },
+            "githubApiUrl": {
+              "type": "string",
+              "metadata": {
+                "description": "GitHub API URL."
+              }
+            },
+            "runnerScope": {
+              "type": "string",
+              "allowedValues": [
+                "repo",
+                "org"
+              ],
+              "metadata": {
+                "description": "Runner registration scope: \"repo\" or \"org\"."
+              }
+            },
+            "githubOwner": {
+              "type": "string",
+              "metadata": {
+                "description": "GitHub organization or user name."
+              }
+            },
+            "githubRepo": {
+              "type": "string",
+              "metadata": {
+                "description": "Repository name (repo scope)."
+              }
+            },
+            "runnerGroup": {
+              "type": "string",
+              "metadata": {
+                "description": "Runner group (org scope only, optional)."
+              }
+            },
+            "runnerNamePrefix": {
+              "type": "string",
+              "metadata": {
+                "description": "Runner name prefix."
+              }
+            },
+            "githubAppId": {
+              "type": "string",
+              "metadata": {
+                "description": "GitHub App ID (app mode)."
+              }
+            },
+            "githubAppInstallationId": {
+              "type": "string",
+              "metadata": {
+                "description": "GitHub App installation ID (app mode)."
+              }
+            },
+            "jobName": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 32,
+              "metadata": {
+                "description": "Container Apps job name."
+              }
+            },
+            "imageRepository": {
+              "type": "string",
+              "metadata": {
+                "description": "Runner image repository in the registry."
+              }
+            },
+            "imageTag": {
+              "type": "string",
+              "metadata": {
+                "description": "Runner image tag."
+              }
+            },
+            "labels": {
+              "type": "string",
+              "metadata": {
+                "description": "Runner labels, comma-separated. Empty = none."
+              }
+            },
+            "noDefaultLabels": {
+              "type": "bool",
+              "metadata": {
+                "description": "Register the runner ONLY with `labels` (no self-hosted,linux,x64) and let the scaler match only jobs requesting those labels."
+              }
+            },
+            "githubRepos": {
+              "type": "string",
+              "metadata": {
+                "description": "Org scope only: comma-separated repositories the scaler watches. Empty = all."
+              }
+            },
+            "cpu": {
+              "type": "string",
+              "metadata": {
+                "description": "vCPU per runner, as a string (e.g. \"2.0\")."
+              }
+            },
+            "memory": {
+              "type": "string",
+              "metadata": {
+                "description": "Memory per runner (e.g. \"4Gi\")."
+              }
+            },
+            "replicaTimeout": {
+              "type": "int",
+              "minValue": 60,
+              "metadata": {
+                "description": "Max duration of one runner, in seconds."
+              }
+            },
+            "minExecutions": {
+              "type": "int",
+              "minValue": 0,
+              "metadata": {
+                "description": "Minimum job executions per polling interval."
+              }
+            },
+            "maxExecutions": {
+              "type": "int",
+              "minValue": 1,
+              "metadata": {
+                "description": "Maximum concurrent job executions."
+              }
+            },
+            "pollingInterval": {
+              "type": "int",
+              "minValue": 1,
+              "metadata": {
+                "description": "Seconds between scale rule evaluations."
+              }
+            }
+          },
+          "variables": {
+            "isApp": "[equals(parameters('authMode'), 'app')]",
+            "isRepoScope": "[equals(parameters('runnerScope'), 'repo')]",
+            "image": "[format('{0}/{1}:{2}', parameters('acrLoginServer'), parameters('imageRepository'), parameters('imageTag'))]",
+            "validatedLabels": "[if(and(parameters('noDefaultLabels'), empty(parameters('labels'))), fail(format('Runner job \"{0}\": noDefaultLabels=true requires non-empty labels.', parameters('jobName'))), parameters('labels'))]",
+            "envVars": "[flatten(createArray(createArray(createObject('name', 'AUTH_MODE', 'value', parameters('authMode'))), if(variables('isApp'), createArray(createObject('name', 'GH_APP_ID', 'value', parameters('githubAppId')), createObject('name', 'GH_APP_INSTALLATION_ID', 'value', parameters('githubAppInstallationId')), createObject('name', 'GH_APP_PRIVATE_KEY', 'secretRef', parameters('secretName'))), createArray(createObject('name', 'GH_PAT', 'secretRef', parameters('secretName')))), createArray(createObject('name', 'RUNNER_SCOPE', 'value', parameters('runnerScope')), createObject('name', 'GH_OWNER', 'value', parameters('githubOwner'))), if(variables('isRepoScope'), createArray(createObject('name', 'GH_REPO', 'value', parameters('githubRepo'))), createArray()), createArray(createObject('name', 'GH_URL', 'value', parameters('githubUrl')), createObject('name', 'GH_API_URL', 'value', parameters('githubApiUrl'))), if(empty(variables('validatedLabels')), createArray(), createArray(createObject('name', 'RUNNER_LABELS', 'value', variables('validatedLabels')))), if(parameters('noDefaultLabels'), createArray(createObject('name', 'RUNNER_NO_DEFAULT_LABELS', 'value', 'true')), createArray()), if(and(not(variables('isRepoScope')), not(empty(parameters('runnerGroup')))), createArray(createObject('name', 'RUNNER_GROUP', 'value', parameters('runnerGroup'))), createArray()), createArray(createObject('name', 'RUNNER_NAME_PREFIX', 'value', parameters('runnerNamePrefix')))))]",
+            "scaleRepos": "[if(variables('isRepoScope'), parameters('githubRepo'), parameters('githubRepos'))]",
+            "scaleMetadata": "[shallowMerge(createArray(createObject('githubApiURL', parameters('githubApiUrl'), 'owner', parameters('githubOwner'), 'runnerScope', parameters('runnerScope')), if(empty(variables('scaleRepos')), createObject(), createObject('repos', variables('scaleRepos'))), if(empty(variables('validatedLabels')), createObject(), createObject('labels', variables('validatedLabels'))), if(parameters('noDefaultLabels'), createObject('noDefaultLabels', 'true'), createObject()), createObject('targetWorkflowQueueLength', '1', 'enableEtags', 'true'), if(variables('isApp'), createObject('applicationID', parameters('githubAppId'), 'installationID', parameters('githubAppInstallationId')), createObject())))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.App/jobs",
+              "apiVersion": "2025-07-01",
+              "name": "[parameters('jobName')]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', parameters('identityResourceId'))]": {}
+                }
+              },
+              "properties": {
+                "environmentId": "[parameters('environmentId')]",
+                "workloadProfileName": "Consumption",
+                "configuration": {
+                  "triggerType": "Event",
+                  "replicaTimeout": "[parameters('replicaTimeout')]",
+                  "replicaRetryLimit": 0,
+                  "secrets": [
+                    {
+                      "name": "[parameters('secretName')]",
+                      "keyVaultUrl": "[parameters('keyVaultSecretUrl')]",
+                      "identity": "[parameters('identityResourceId')]"
+                    }
+                  ],
+                  "registries": [
+                    {
+                      "server": "[parameters('acrLoginServer')]",
+                      "identity": "[parameters('identityResourceId')]"
+                    }
+                  ],
+                  "eventTriggerConfig": {
+                    "parallelism": 1,
+                    "replicaCompletionCount": 1,
+                    "scale": {
+                      "minExecutions": "[parameters('minExecutions')]",
+                      "maxExecutions": "[parameters('maxExecutions')]",
+                      "pollingInterval": "[parameters('pollingInterval')]",
+                      "rules": [
+                        {
+                          "name": "github-runner",
+                          "type": "github-runner",
+                          "metadata": "[variables('scaleMetadata')]",
+                          "auth": [
+                            {
+                              "secretRef": "[parameters('secretName')]",
+                              "triggerParameter": "[if(variables('isApp'), 'appKey', 'personalAccessToken')]"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "template": {
+                  "containers": [
+                    {
+                      "name": "runner",
+                      "image": "[variables('image')]",
+                      "resources": {
+                        "cpu": "[json(parameters('cpu'))]",
+                        "memory": "[parameters('memory')]"
+                      },
+                      "env": "[variables('envVars')]"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "outputs": {
+            "name": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Container Apps job."
+              },
+              "value": "[parameters('jobName')]"
+            },
+            "id": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the Container Apps job."
+              },
+              "value": "[resourceId('Microsoft.App/jobs', parameters('jobName'))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "acrRoles",
+        "keyVaultRoles",
+        "managedEnv",
+        "newIdentity"
+      ]
+    }
+  },
+  "outputs": {
+    "environmentId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the Container Apps environment."
+      },
+      "value": "[resourceId('Microsoft.App/managedEnvironments', parameters('environmentName'))]"
+    },
+    "jobName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the first (default) Container Apps job (empty when deployJob=false)."
+      },
+      "value": "[if(parameters('deployJob'), reference(format('jobs[{0}]', 0)).outputs.name.value, '')]"
+    },
+    "jobNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "metadata": {
+        "description": "Names of all Container Apps jobs (empty when deployJob=false)."
+      },
+      "value": "[if(parameters('deployJob'), map(variables('effectiveRunners'), lambda('r', lambdaVariables('r').jobName)), createArray())]"
+    },
+    "identityId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the user-assigned managed identity."
+      },
+      "value": "[variables('identityResourceId')]"
+    },
+    "identityPrincipalId": {
+      "type": "string",
+      "metadata": {
+        "description": "Principal (object) ID of the user-assigned managed identity."
+      },
+      "value": "[if(variables('createIdentity'), reference('newIdentity').principalId, reference('existingIdentity').principalId)]"
+    }
+  }
+}

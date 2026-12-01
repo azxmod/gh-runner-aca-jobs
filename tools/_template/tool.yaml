@@ -1,0 +1,11 @@
+# Copy tools/_template to tools/<name> and edit. Directories starting with "_" are ignored.
+name: example                  # must match the directory name
+description: What the tool is
+resolver: golang               # one of the builder's resolvers (builder/internal/resolve)
+default: stable                # version spec used when an image doesn't give one
+toolcache: false               # true: installed to $RUNNER_TOOL_CACHE/<name>/<version>/x64 (actions/setup-* compatible)
+# apt: []                      # runtime packages, installed in the final image
+# build_apt: []                # packages needed only by install.sh
+# env: { EXAMPLE_HOME: /opt/example }   # values may use {{.Version}} / {{.ToolcacheDir}}
+# path: [/opt/example/bin]
+# unsupported: [docker-daemon] # features Container Apps lacks -> the builder refuses the tool

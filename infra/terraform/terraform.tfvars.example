@@ -1,0 +1,79 @@
+# Copy to terraform.tfvars and fill in. Mirrors config.env (UPPER_SNAKE -> lower_snake).
+# Never put secrets here - the GitHub App private key / PAT live in Key Vault.
+
+# --- Azure -------------------------------------------------------------------
+# subscription_id            = "00000000-0000-0000-0000-000000000000" # AZ_SUBSCRIPTION_ID; omit = current az/ARM subscription
+resource_group_name   = "rg-gh-runners"
+create_resource_group = true # false = resource group must already exist
+location              = "westeurope"
+environment_name      = "cae-gh-runners"
+job_name              = "caj-gh-runner"
+
+# Existing workspace resource ID, or "" to create one named log_analytics_workspace_name
+log_analytics_workspace_id   = ""
+log_analytics_workspace_name = "log-gh-runners"
+
+# Existing user-assigned identity resource ID, or "" to create one named identity_name
+identity_id   = ""
+identity_name = "id-gh-runners"
+assign_roles  = true
+
+# "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<subnet>"
+infrastructure_subnet_id = ""
+internal_only            = false
+
+# --- Container registry ------------------------------------------------------
+acr_name           = "acrghrunners01"
+acr_resource_group = "" # "" = resource_group_name
+image_repository   = "github-actions-runner"
+image_tag          = "2.338.2"
+
+# --- Key Vault ---------------------------------------------------------------
+key_vault_name           = "kv-gh-runners-01"
+key_vault_resource_group = "" # "" = resource_group_name
+key_vault_secret_name    = "" # "" = "github-app-private-key" (app) / "github-pat" (pat)
+
+# --- GitHub ------------------------------------------------------------------
+auth_mode      = "app" # "app" or "pat"
+github_url     = "https://github.com"
+github_api_url = "https://api.github.com"
+
+runner_scope       = "repo" # "repo" or "org"
+github_owner       = "my-org"
+github_repo        = "my-repo" # repo scope
+github_repos       = ""        # org scope (optional), comma-separated
+runner_labels      = ""
+runner_group       = "" # org scope only
+runner_name_prefix = "aca"
+
+# auth_mode = "app" (both required; Terraform does not look up the installation ID)
+github_app_id              = "123456"
+github_app_installation_id = "12345678"
+
+# --- Job sizing & scaling ----------------------------------------------------
+cpu              = 2.0
+memory           = "4Gi"
+replica_timeout  = 1800
+min_executions   = 0
+max_executions   = 10
+polling_interval = 30
+
+# --- Runner jobs (one per image) ---------------------------------------------
+# Empty = one job from the values above. Unset fields fall back to the values above.
+# runners = {
+#   default = {                                    # runs-on: [self-hosted, default]
+#     image_repository = "runner-default"
+#     image_tag        = "latest"     # content tag printed by the builder
+#     labels           = "default"
+#   }
+#   chromium = {                                   # runs-on: [self-hosted, chromium]
+#     image_repository = "runner-chromium"
+#     image_tag        = "latest"
+#     labels           = "chromium"
+#     max_executions   = 5
+#   }
+# }
+
+# --- Terraform-only ----------------------------------------------------------
+deploy_job = true # false for stage 1 (before the image exists)
+tags       = {}

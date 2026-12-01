@@ -1,0 +1,83 @@
+# Reusable workflow: re-resolve tool versions of image definitions and open a PR with the changes
+# (e.g. "node 24.11.0 -> 24.11.1"). Call it on a schedule from an instance repo:
+#
+#   on:
+#     schedule: [{ cron: "0 5 * * 1" }]
+#     workflow_dispatch:
+#   jobs:
+#     update:
+#       uses: azxmod/gh-runner-aca-jobs/.github/workflows/update-images.yml@v0.1.0
+#       with: { images: images/web, template-ref: v0.1.0 }
+#       secrets: inherit
+#       permissions: { contents: write, pull-requests: write }
+#
+# PRs opened with GITHUB_TOKEN don't trigger other workflows; pass PR_TOKEN (a GitHub App or PAT
+# token) if the PR should run CI automatically.
+name: Update runner images (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      images:
+        type: string
+        required: true
+      template-ref:
+        type: string
+        default: main
+      template-repository:
+        type: string
+        default: azxmod/gh-runner-aca-jobs
+      tools:
+        type: string
+        default: tools
+    secrets:
+      TEMPLATE_TOKEN:
+        required: false
+      PR_TOKEN:
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: instance
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.template-repository }}
+          ref: ${{ inputs.template-ref }}
+          token: ${{ secrets.TEMPLATE_TOKEN || github.token }}
+          path: template
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: template/builder/go.mod
+          cache-dependency-path: template/builder/go.sum
+      - run: go -C template/builder build -o "$RUNNER_TEMP/builder" .
+      - name: Upgrade versions
+        working-directory: instance
+        env:
+          BUILDER_TEMPLATE: ${{ github.workspace }}/template
+          BUILDER_TOOLS: ${{ inputs.tools }}
+        run: |
+          # shellcheck disable=SC2086
+          "$RUNNER_TEMP/builder" upgrade -changes "$RUNNER_TEMP/changes.md" ${{ inputs.images }}
+          cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+          { echo 'body<<EOT'; cat "$RUNNER_TEMP/changes.md"; echo 'EOT'; } >> "$GITHUB_ENV"
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          path: instance
+          token: ${{ secrets.PR_TOKEN || github.token }}
+          branch: runner-images/update
+          commit-message: "chore(images): update tool versions"
+          title: "Runner images: tool version updates"
+          body: |
+            Automated `builder upgrade` of the runner image lock files.
+
+            ${{ env.body }}
+          labels: dependencies
+          delete-branch: true

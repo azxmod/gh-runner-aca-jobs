@@ -1,0 +1,4 @@
+name: gh
+description: GitHub CLI (gh) - preinstalled on GitHub-hosted runners, so many workflows assume it
+resolver: gh              # specs: "latest", "2", "2.83", "2.83.1"
+default: latest

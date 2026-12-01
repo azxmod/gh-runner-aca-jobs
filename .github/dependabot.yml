@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Bumps the actions/runner base image in runner/Dockerfile
+  - package-ecosystem: docker
+    directory: /runner
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/terraform
+    schedule:
+      interval: monthly

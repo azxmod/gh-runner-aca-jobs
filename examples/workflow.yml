@@ -1,0 +1,20 @@
+# Copy to .github/workflows/ in a repository served by the runners.
+# Each job with matching labels starts one Container Apps job execution (one fresh container).
+name: Self-hosted runner smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  hello:
+    # Must match the runner labels: self-hosted (+ linux, x64) plus any RUNNER_LABELS you configured
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Where am I?
+        run: |
+          echo "Runner: $RUNNER_NAME on $(hostname)"
+          uname -a
+          nproc; free -h

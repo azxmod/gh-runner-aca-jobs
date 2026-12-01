@@ -1,0 +1,3 @@
+github_owner               = "my-org"
+github_app_installation_id = "12345678"
+repositories               = ["my-repo", "another-repo"]

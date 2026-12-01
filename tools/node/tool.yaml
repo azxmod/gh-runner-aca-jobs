@@ -1,0 +1,8 @@
+name: node
+description: Node.js with npm
+resolver: nodejs          # specs: "24", "24.11", "24.11.1", "lts", "latest"
+default: lts
+toolcache: true           # actions/setup-node finds it in the toolcache (no download)
+apt: [libatomic1]       # runtime dependency of recent Node.js builds
+build_apt: [xz-utils]
+path: ["{{.ToolcacheDir}}/bin"]

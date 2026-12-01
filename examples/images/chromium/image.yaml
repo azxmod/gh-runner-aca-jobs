@@ -1,0 +1,8 @@
+# Example: browser automation / rendering (Puppeteer, Selenium, headless screenshots).
+name: runner-chromium
+description: Headless Chromium + chromedriver, with Node.js LTS and the GitHub CLI for Puppeteer/Playwright-style tooling.
+labels: [chromium]         # runs-on: [self-hosted, chromium]
+tools:
+  chromium: stable
+  node: lts
+  gh: latest

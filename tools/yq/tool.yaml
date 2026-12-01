@@ -1,0 +1,4 @@
+name: yq
+description: yq (mikefarah, Go) - YAML/JSON/XML processor, as on GitHub-hosted runners
+resolver: yq              # specs: "latest", "4", "4.54"
+default: latest

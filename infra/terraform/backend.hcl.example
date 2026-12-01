@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git-ignored) and adjust. Used by: terraform init -backend-config=backend.hcl
+resource_group_name  = "rg-tfstate"
+storage_account_name = "sttfstate001"
+container_name       = "gh-runner-aca-jobs"
+key                  = "terraform.tfstate"
+use_azuread_auth     = true # Entra ID auth (needs "Storage Blob Data Contributor"); works with shared keys disabled

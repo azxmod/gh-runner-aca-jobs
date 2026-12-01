@@ -1,0 +1,102 @@
+# Lint + validate everything on pull requests and pushes. No Azure access needed.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call: # used by release.yml: a release is only published when all of this passes
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -x -S warning scripts/*.sh runner/entrypoint.sh tools/*/*.sh
+
+  builder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: builder/go.mod
+          cache-dependency-path: builder/go.sum
+      - name: vet + test
+        working-directory: builder
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt"; exit 1; }
+          go vet ./...
+          go test ./...
+      - name: Check example images (lock files + SOFTWARE.md up to date)
+        run: |
+          go -C builder build -o "$RUNNER_TEMP/builder" .
+          "$RUNNER_TEMP/builder" check examples/images/*/
+
+  example-images:
+    needs: builder
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [default, chromium]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: builder/go.mod
+          cache-dependency-path: builder/go.sum
+      - uses: docker/setup-buildx-action@v3
+      - name: Build examples/images/${{ matrix.image }} (tools are smoke-tested during the build)
+        run: |
+          go -C builder build -o "$RUNNER_TEMP/builder" .
+          "$RUNNER_TEMP/builder" build examples/images/${{ matrix.image }}
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: runner/Dockerfile
+          failure-threshold: error
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: runner
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Bicep and check ARM template is up to date
+        run: |
+          az bicep install
+          az bicep lint --file infra/bicep/main.bicep
+          az bicep build --file infra/bicep/main.bicep --outfile /tmp/azuredeploy.json
+          # ignore the generator metadata (bicep version/hash) when comparing
+          strip() { jq 'del(.metadata._generator)' "$1"; }
+          diff <(strip /tmp/azuredeploy.json) <(strip infra/arm/azuredeploy.json) \
+            || { echo "::error::infra/arm/azuredeploy.json is stale - run: az bicep build --file infra/bicep/main.bicep --outfile infra/arm/azuredeploy.json"; exit 1; }
+
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir: [infra/terraform, infra/terraform/github-app-installation]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+        working-directory: ${{ matrix.dir }}
+      - run: terraform init -backend=false && terraform validate
+        working-directory: ${{ matrix.dir }}

@@ -1,0 +1,144 @@
+# Reusable workflow: build (and optionally push) custom runner images defined in an instance repo.
+#
+# Usage from an instance repository:
+#
+#   jobs:
+#     images:
+#       uses: azxmod/gh-runner-aca-jobs/.github/workflows/build-images.yml@v0.1.0
+#       with:
+#         template-ref: v0.1.0                   # same ref as in `uses:` (a release tag)
+#         images: images/web                 # space-separated image dirs
+#         push: ${{ github.ref == 'refs/heads/main' }}
+#         acr-name: myregistry
+#         azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+#         azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+#         azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+#       secrets: inherit                         # TEMPLATE_TOKEN only if you use a private copy of the template
+#       permissions: { contents: read, id-token: write }
+name: Build runner images (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      images:
+        description: Space-separated image directories (each with image.yaml + image.lock.json)
+        type: string
+        required: true
+      template-ref:
+        description: Ref of the template repository to build with (keep equal to the `uses:` ref)
+        type: string
+        default: main
+      template-repository:
+        type: string
+        default: azxmod/gh-runner-aca-jobs
+      tools:
+        description: Extra tool directory in the instance repo (overrides the template catalog)
+        type: string
+        default: tools
+      push:
+        type: boolean
+        default: false
+      acr-name:
+        type: string
+        default: ""
+      acr-login-server:
+        description: Defaults to <acr-name>.azurecr.io
+        type: string
+        default: ""
+      azure-client-id:
+        type: string
+        default: ""
+      azure-tenant-id:
+        type: string
+        default: ""
+      azure-subscription-id:
+        type: string
+        default: ""
+    secrets:
+      TEMPLATE_TOKEN:
+        description: Token with read access to the template repository (only if it's private)
+        required: false
+    outputs:
+      tags:
+        description: JSON object image-name -> content tag
+        value: ${{ jobs.build.outputs.tags }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tags: ${{ steps.collect.outputs.tags }}
+    steps:
+      - name: Checkout instance repo
+        uses: actions/checkout@v4
+        with:
+          path: instance
+
+      - name: Checkout template
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.template-repository }}
+          ref: ${{ inputs.template-ref }}
+          token: ${{ secrets.TEMPLATE_TOKEN || github.token }}
+          path: template
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: template/builder/go.mod
+          cache-dependency-path: template/builder/go.sum
+
+      - name: Build the builder
+        run: go -C template/builder build -o "$RUNNER_TEMP/builder" .
+
+      - name: Check image definitions
+        working-directory: instance
+        env:
+          BUILDER_TEMPLATE: ${{ github.workspace }}/template
+          BUILDER_TOOLS: ${{ inputs.tools }}
+        run: |
+          # shellcheck disable=SC2086
+          "$RUNNER_TEMP/builder" check ${{ inputs.images }}
+
+      - uses: azure/login@v2
+        if: inputs.push
+        with:
+          client-id: ${{ inputs.azure-client-id }}
+          tenant-id: ${{ inputs.azure-tenant-id }}
+          subscription-id: ${{ inputs.azure-subscription-id }}
+
+      - name: Log in to ACR
+        if: inputs.push
+        run: az acr login --name "${{ inputs.acr-name }}"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build${{ inputs.push && ' and push' || '' }}
+        id: collect
+        working-directory: instance
+        env:
+          BUILDER_TEMPLATE: ${{ github.workspace }}/template
+          BUILDER_TOOLS: ${{ inputs.tools }}
+          REGISTRY: ${{ inputs.acr-login-server || (inputs.acr-name != '' && format('{0}.azurecr.io', inputs.acr-name)) || '' }}
+          PUSH: ${{ inputs.push }}
+        run: |
+          tags='{}'
+          for dir in ${{ inputs.images }}; do
+            name=$(yq -r .name "$dir/image.yaml")
+            args=(build -o "$RUNNER_TEMP/ctx-$name")
+            [[ -n "$REGISTRY" ]] && args+=(-registry "$REGISTRY")
+            [[ "$PUSH" == "true" ]] && args+=(-push)
+            echo "::group::$name"
+            tag=$("$RUNNER_TEMP/builder" "${args[@]}" "$dir" | tail -1)
+            echo "::endgroup::"
+            tags=$(jq -c --arg n "$name" --arg t "$tag" '. + {($n): $t}' <<<"$tags")
+            {
+              echo "### $name: \`$tag\` (pushed: $PUSH)"
+              echo
+              tail -n +4 "$dir/SOFTWARE.md"
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"

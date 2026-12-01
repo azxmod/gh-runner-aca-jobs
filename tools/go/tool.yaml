@@ -1,0 +1,6 @@
+name: go
+description: Go toolchain
+resolver: golang          # specs: "1.27", "1.27.4", "stable"
+default: stable
+toolcache: true           # actions/setup-go finds it in the toolcache (no download)
+path: ["{{.ToolcacheDir}}/bin"]

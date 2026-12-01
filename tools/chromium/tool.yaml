@@ -1,0 +1,47 @@
+name: chromium
+description: Chromium (headless) + chromedriver
+# Chrome for Testing gives the version/revision for the channel or milestone; the newest Chromium
+# snapshot build at or below that revision is installed, with the matching chromedriver.
+resolver: chromium        # specs: "stable", "beta", or a milestone like "158"
+default: stable
+# Runtime libraries + fonts (Ubuntu 24.04 package names)
+apt:
+  - ca-certificates
+  - fonts-liberation
+  - fonts-noto-color-emoji
+  - libasound2t64
+  - libatk-bridge2.0-0t64
+  - libatk1.0-0t64
+  - libatspi2.0-0t64
+  - libcairo2
+  - libcups2t64
+  - libdbus-1-3
+  - libdrm2
+  - libexpat1
+  - libgbm1
+  - libglib2.0-0t64
+  - libnspr4
+  - libnss3
+  - libpango-1.0-0
+  - libudev1
+  - libvulkan1
+  - libx11-6
+  - libxcb1
+  - libxcomposite1
+  - libxdamage1
+  - libxext6
+  - libxfixes3
+  - libxkbcommon0
+  - libxrandr2
+  - libxshmfence1
+  - libxtst6
+env:
+  CHROME_BIN: /usr/local/bin/chromium
+  CHROMIUM_BIN: /usr/local/bin/chromium
+  CHROMEWEBDRIVER: /opt/chromedriver
+  # Added by the /usr/local/bin/chromium wrapper. Container Apps can't provide Chromium's sandbox,
+  # and /dev/shm is small in containers.
+  CHROMIUM_FLAGS: --no-sandbox --disable-dev-shm-usage --disable-gpu
+  # Puppeteer: use this Chromium instead of downloading its own
+  PUPPETEER_EXECUTABLE_PATH: /usr/local/bin/chromium
+  PUPPETEER_SKIP_DOWNLOAD: "true"

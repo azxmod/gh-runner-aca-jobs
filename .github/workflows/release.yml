@@ -1,0 +1,81 @@
+# Release: push a tag like v0.2.0 (or v0.2.0-rc.1 for a pre-release). See docs/releasing.md.
+# Runs the full CI, builds the builder binaries and publishes a GitHub release with
+# the binaries, checksums, the compiled ARM template and the CHANGELOG section as notes.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  binaries:
+    needs: ci
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: builder/go.mod
+          cache-dependency-path: builder/go.sum
+      - name: Build builder ${{ matrix.goos }}/${{ matrix.goarch }}
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          go -C builder build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
+            -o "../dist/builder_${GITHUB_REF_NAME}_${GOOS}_${GOARCH}" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: builder-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Assets
+        run: |
+          cp infra/arm/azuredeploy.json infra/arm/azuredeploy.parameters.json dist/
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"; base="${v%%-*}"
+          # the "## [x.y.z]" section; a pre-release uses its base version's section
+          awk -v ver="$base" '
+            /^## \[/ { if (on) exit; on = index($0, "## [" ver "]") == 1; next }
+            on' CHANGELOG.md > notes.md
+          if [[ ! -s notes.md ]]; then
+            echo "::error::CHANGELOG.md has no '## [$base]' section"; exit 1
+          fi
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
