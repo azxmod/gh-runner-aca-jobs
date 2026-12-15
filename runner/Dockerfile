@@ -9,7 +9,7 @@
 
 
 # Keep this tag literal so Dependabot can bump it.
-FROM ghcr.io/actions/actions-runner:2.338.2
+FROM ghcr.io/actions/actions-runner:2.339.0
 
 USER root
 
